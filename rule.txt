@@ -1,0 +1,77 @@
+# FPL Scoring Rules Implementation
+
+## Overview
+This document describes the scoring rules used to validate player positions in the Fantasy Premier League knowledge graph, specifically for identifying incorrectly labeled defenders.
+
+## General Scoring Rules (All Positions)
+
+| Action | Points |
+|--------|--------|
+| Goal Assist | 3 |
+| Playing up to 60 minutes | 1 |
+| Playing 60 minutes or more | 2 |
+| Penalty Miss | -2 |
+| Own Goal | -2 |
+| Yellow Card | -1 |
+| Red Card | -3 |
+
+## Position-Specific Scoring Rules
+
+| Action | GK | DEF | MID | FWD |
+|--------|----|----|-----|-----|
+| Goal Scored | 10 | 6 | 5 | 4 |
+| Clean Sheet*** | 4 | 4 | 1 | 0 |
+| Goals Conceded (per 2) | -1 | -1 | 0 | 0 |
+| Penalty Save | 5 | 0 | 0 | 0 |
+| Saves (per 3) | 1 | 0 | 0 | 0 |
+
+*** Clean sheet points are only included if the player has played more than 60 minutes.
+
+## Defender Position Validation Logic
+
+The defender validation query implements the following logic to calculate what a player's score SHOULD BE if they were a defender:
+
+### Formula for Defender Score:
+```
+def_score = 
+    # General scoring
+    + (assists * 3)
+    + (1 if 0 < minutes < 60 else 0)
+    + (2 if minutes >= 60 else 0)
+    + (penalties_missed * -2)
+    + (own_goals * -2)
+    + (yellow_cards * -1)
+    + (red_cards * -3)
+    
+    # Defender-specific scoring
+    + (goals_scored * 6)  # Defenders get 6 points per goal
+    + (clean_sheets * 4 if minutes > 60 else 0)  # Clean sheet only if played 60+ min
+    + (goals_conceded / 2 * -1)  # -1 for every 2 goals conceded (integer division)
+```
+
+### Validation Check:
+A player is flagged as incorrectly labeled as a defender when:
+- `def_score != total_points` (the calculated defender score doesn't match the actual points)
+- This indicates the player was likely assigned the wrong position in that fixture
+
+### Output Format:
+For each player with incorrect defender labeling:
+- **player**: Player name
+- **not_def_fixtures**: Count of fixtures where position was incorrect
+- **total_fixtures**: Total fixtures the player participated in
+- **fixture_details**: Array of objects containing:
+  - `def_score`: What the score would be if player was a defender
+  - `season`: Season of the fixture
+  - `fixture_number`: Fixture identifier
+  - `matches_def`: Boolean - whether the score matches defender calculation (false = incorrect)
+  - `total_points`: Actual points scored in the fixture
+
+## Implementation Notes
+
+1. **Integer Division for Goals Conceded**: Goals conceded penalty uses integer division by 2 (e.g., 3 goals = -1 point, 4 goals = -2 points)
+
+2. **Clean Sheet Minute Threshold**: Clean sheet points (4 for defenders) only apply when minutes > 60, not >= 60
+
+3. **Bonus Points**: Bonus points are NOT position-specific and are already included in the total_points from the data
+
+4. **Multiple Positions**: The same player can have different nodes representing them in each season, sometimes with different names or elements

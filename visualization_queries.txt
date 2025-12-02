@@ -1,0 +1,61 @@
+// Neo4j Browser Visualization Queries
+// Copy and paste these into Neo4j Browser at http://localhost:7474
+
+// 1. View Database Schema
+CALL db.schema.visualization()
+
+// 2. Sample of All Node Types (20 nodes)
+MATCH (n)
+RETURN n
+LIMIT 20
+
+// 3. Players and Their Positions
+MATCH (p:Player)-[:PLAYS_AS]->(pos:Position)
+RETURN p, pos
+LIMIT 15
+
+// 4. Complete Season Structure (2022-23)
+MATCH (s:Season {season_name: "2022-23"})-[:HAS_GW]->(gw:Gameweek)-[:HAS_FIXTURE]->(f:Fixture)
+RETURN s, gw, f
+LIMIT 8
+
+// 5. Fixtures with Home and Away Teams
+MATCH (f:Fixture)-[:HAS_HOME_TEAM]->(home:Team)
+MATCH (f)-[:HAS_AWAY_TEAM]->(away:Team)
+RETURN f, home, away
+LIMIT 10
+
+// 6. Specific Player's Match History (Erling Haaland)
+MATCH (p:Player {player_name: "Erling Haaland"})-[r:PLAYED_IN]->(f:Fixture)
+RETURN p, r, f
+LIMIT 10
+
+// 7. Top Scorers and Their Positions
+MATCH (p:Player)-[r:PLAYED_IN]->(:Fixture)
+WITH p, sum(r.total_points) AS total_points
+ORDER BY total_points DESC
+LIMIT 10
+MATCH (p)-[:PLAYS_AS]->(pos:Position)
+RETURN p, pos, total_points
+
+// 8. Arsenal Players and Their Fixtures
+MATCH (t:Team {name: "Arsenal"})<-[:HAS_HOME_TEAM|HAS_AWAY_TEAM]-(f:Fixture)
+MATCH (p:Player)-[:PLAYED_IN]->(f)
+RETURN t, f, p
+LIMIT 20
+
+// 9. Defenders Who Scored Goals
+MATCH (p:Player)-[:PLAYS_AS]->(pos:Position {name: "DEF"})
+MATCH (p)-[r:PLAYED_IN]->(:Fixture)
+WHERE r.goals_scored > 0
+RETURN p, pos
+LIMIT 10
+
+// 10. Full Path: Season -> Gameweek -> Fixture -> Teams -> Players
+MATCH path = (s:Season)-[:HAS_GW]->(gw:Gameweek)-[:HAS_FIXTURE]->(f:Fixture)
+              -[:HAS_HOME_TEAM]->(home:Team)
+MATCH (f)-[:HAS_AWAY_TEAM]->(away:Team)
+MATCH (p:Player)-[:PLAYED_IN]->(f)
+WHERE gw.GW_number = 1 AND s.season_name = "2022-23"
+RETURN s, gw, f, home, away, p
+LIMIT 1
